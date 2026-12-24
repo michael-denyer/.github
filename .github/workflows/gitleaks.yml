@@ -14,11 +14,12 @@ on:
 
 permissions: {}
 
-# Give each push to main its own concurrency group so consecutive pushes never
-# cancel an earlier push's commit-range scan, while PR runs still cancel stale pushes.
+# Only runs for the same pull request cancel each other. The group uses the PR
+# number because github.ref is the base branch once a PR is merged, so an edit
+# to a merged PR would share a group with the scheduled and manual runs on main.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   gitleaks:
