@@ -2,6 +2,8 @@ name: Dependency review
 
 on:
   pull_request:
+    # edited covers a change of base branch, which changes what is compared.
+    types: [opened, synchronize, reopened, edited]
 
 permissions: {}
 
@@ -19,8 +21,11 @@ jobs:
     steps:
       # Compares the dependency graph of base and head through the API, so no
       # checkout is needed. Fails the PR when it adds a dependency with any
-      # known vulnerability (low+) or a copyleft license incompatible with MIT.
+      # known vulnerability (low+) or a license known to be outside
+      # allow-licenses. The graph lists neither for an action pinned by SHA, so
+      # zizmor.yml checks those for known vulnerabilities.
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: low
+          fail-on-scopes: runtime, development, unknown
           allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, PSF-2.0, 0BSD, Unlicense, CC0-1.0, Zlib

@@ -2,8 +2,15 @@ name: Secret scan
 
 on:
   pull_request:
+    # edited covers a change of base branch, which changes what is compared.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
+  # Scans the full history, so main is covered even when the run for a push did
+  # not finish.
+  schedule:
+    - cron: "43 5 * * 2"
+  workflow_dispatch:
 
 permissions: {}
 
@@ -40,8 +47,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           tar -xzf "$archive" -C "$RUNNER_TEMP/bin" gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      # Scans only the commits this event adds; falls back to full history when
-      # the base commit is absent (first push of a branch, force push). git log
+      # Scans only the commits a push or PR adds; falls back to full history when
+      # there is no base commit (schedule, manual run, force push). git log
       # shows no diff for merge commits by default, so --diff-merges=first-parent
       # is needed to scan secrets added while merging.
       # gitleaks can report no leaks and exit 0 without reading every commit
@@ -55,8 +62,8 @@ jobs:
       # skipped the old name, such as *.svg. --no-renames shows the whole file.
       # gitleaks skips a file, without an error, when its name ends in a
       # backslash, so fail on those too.
-      # A commit cannot turn the scan off for itself: gitleaks reads neither its
-      # .gitleaks.toml, nor its .gitleaksignore, nor its gitleaks:allow comments.
+      # gitleaks reads neither the commit's own .gitleaks.toml, nor its
+      # .gitleaksignore, nor its gitleaks:allow comments.
       # To allow a false positive, extend the config that the step writes.
       # git and gitleaks print text from the commits, which the runner could
       # read as workflow commands. stop-commands turns those off for the rest of
@@ -93,7 +100,8 @@ jobs:
           fi
           names="$RUNNER_TEMP/git-log.names"
           # shellcheck disable=SC2086
-          git log --format= --name-status -z --diff-filter=d $log_opts > "$names"
+          git log --format= --name-status -z --diff-filter=d $log_opts > "$names" ||
+            fail "git log could not list the names of the changed files"
           if LC_ALL=C tr '\n\0' ' \n' < "$names" | LC_ALL=C grep '\\$'; then
             fail "gitleaks cannot scan a file whose name ends in a backslash"
           fi
@@ -101,4 +109,5 @@ jobs:
           printf '[extend]\nuseDefault = true\n' > "$config"
           # No option stops gitleaks reading this file.
           rm -f .gitleaksignore
-          gitleaks git --config="$config" --ignore-gitleaks-allow --redact --no-banner --verbose --log-opts="$log_opts"
+          gitleaks git --config="$config" --ignore-gitleaks-allow --redact --no-banner --verbose --log-opts="$log_opts" ||
+            fail "gitleaks found a secret or could not finish, see the log above"

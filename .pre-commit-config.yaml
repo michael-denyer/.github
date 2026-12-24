@@ -1,4 +1,6 @@
 repos:
+  # Dependabot bumps this but not the version in .github/workflows/gitleaks.yml.
+  # Keep the two in step.
   - repo: https://github.com/gitleaks/gitleaks
     rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
     hooks:
